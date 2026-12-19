@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledgerline bank</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #112228;
+    --paper: #EDF1EF;
+    --sheet: #F8FAF9;
+    --rule: #C5D3CF;
+    --edge: #6F8782;
+    --cover: #0E3B3F;
+    --credit: #0F6B4F;
+    --debit: #A33A2C;
+    --stamp: #2740A6;
+    --muted: #4C6168;
+    --radius: 2px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html {
+    font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  body { margin: 0; min-height: 100vh; font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+  h1, h2, p { margin: 0; }
+  h1, .balance { font-family: "Bricolage Grotesque", "Public Sans", system-ui, sans-serif; }
+
+  :focus-visible { outline: 3px solid var(--stamp); outline-offset: 2px; }
+
+  /* ---------- shared controls ---------- */
+  .field { margin-bottom: 18px; }
+  .field label { display: block; font-weight: 600; margin-bottom: 6px; }
+  .hint { display: block; color: var(--muted); font-size: 14px; margin-top: 4px; }
+  input {
+    width: 100%; min-height: 46px; padding: 10px 12px;
+    font: inherit; color: var(--ink); background: var(--sheet);
+    border: 1px solid var(--edge); border-radius: var(--radius);
+  }
+  .btn {
+    min-height: 46px; padding: 0 22px; font: inherit; font-weight: 700;
+    color: #fff; background: var(--stamp); border: 1px solid var(--stamp);
+    border-radius: var(--radius); cursor: pointer;
+  }
+  .btn:hover { background: #1E3388; border-color: #1E3388; }
+  .btn[disabled] { opacity: .6; cursor: progress; }
+  .btn.quiet { color: var(--ink); background: transparent; border-color: var(--edge); min-height: 40px; padding: 0 14px; font-weight: 600; }
+  .btn.quiet:hover { background: var(--sheet); }
+  .error { color: var(--debit); font-weight: 600; }
+  .error:not(:empty) { margin-bottom: 14px; }
+
+  .choice { display: flex; gap: 24px; border-bottom: 1px solid var(--rule); margin-bottom: 24px; }
+  .choice button {
+    background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px;
+    padding: 12px 0; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer;
+  }
+  .choice button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--stamp); }
+
+  /* ---------- signed-out view ---------- */
+  .guest { display: grid; grid-template-columns: minmax(300px, 5fr) 6fr; min-height: 100vh; }
+  .cover {
+    background: var(--cover); color: #E6EFEC; padding: 56px 48px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 48px;
+  }
+  .wordmark {
+    font-size: clamp(44px, 6.4vw, 88px); line-height: .95; font-weight: 800;
+    letter-spacing: -.03em; padding-bottom: 18px; margin-bottom: 24px;
+    border-bottom: 6px double rgba(230, 239, 236, .55);
+  }
+  .lede { max-width: 34ch; font-size: 20px; line-height: 1.45; }
+  .fine { max-width: 44ch; font-size: 14px; color: #A9C3BE; }
+  .entry { display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
+  .entry-inner { width: 100%; max-width: 400px; }
+
+  /* ---------- signed-in view ---------- */
+  .bar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px;
+    padding: 16px 24px; border-bottom: 1px solid var(--rule);
+  }
+  .brand { font-size: 28px; font-weight: 800; letter-spacing: -.02em; }
+  .who { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; }
+  .notice {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    background: var(--sheet); border: 1px solid var(--rule); border-left: 5px solid var(--credit);
+    padding: 14px 16px; margin-bottom: 32px;
+  }
+  .main { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 56px; align-items: start; }
+  .label { color: var(--muted); font-size: 15px; font-weight: 600; }
+  .balance {
+    display: inline-block; font-size: clamp(44px, 7vw, 68px); font-weight: 800; line-height: 1.1;
+    letter-spacing: -.02em; padding: 4px 28px 6px 0; margin: 2px 0 32px;
+    border-bottom: 6px double var(--ink);
+  }
+
+  .sheet {
+    background: var(--sheet); border: 1px solid var(--rule); border-left: 12px double var(--rule);
+    padding: 24px 24px 12px 20px; min-height: 280px;
+  }
+  .sheet h2 { font-size: 20px; margin-bottom: 4px; }
+  .sheet .sub { color: var(--muted); font-size: 14px; margin-bottom: 16px; }
+  .ledger { width: 100%; border-collapse: collapse; }
+  .ledger th {
+    text-align: left; font-weight: 600; color: var(--muted); font-size: 14px;
+    padding: 8px 10px; border-bottom: 2px solid var(--ink);
+  }
+  .ledger td { padding: 12px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  .ledger .num { text-align: right; white-space: nowrap; }
+  .ledger .date { color: var(--muted); font-size: 14px; white-space: nowrap; }
+  .credit { color: var(--credit); font-weight: 700; }
+  .debit { color: var(--debit); font-weight: 700; }
+  .empty { padding: 24px 0; max-width: 36ch; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: var(--ink); color: var(--paper); padding: 12px 18px; border-radius: var(--radius);
+    max-width: calc(100vw - 32px); opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  #toast[data-show="true"] { opacity: 1; }
+
+  @media (max-width: 860px) {
+    .guest { grid-template-columns: 1fr; min-height: 0; }
+    .cover { padding: 36px 24px; gap: 28px; }
+    .main { grid-template-columns: 1fr; gap: 32px; }
+  }
+  @media (max-width: 640px) {
+    .ledger thead { position: absolute; left: -9999px; }
+    .ledger tr { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+    .ledger td { border: 0; padding: 2px 0; }
+    .ledger td.date { grid-column: 1 / -1; }
+    .ledger td.bal { grid-column: 1 / -1; text-align: left; color: var(--muted); font-size: 14px; }
+    .ledger td.bal::before { content: "Balance "; }
+    .sheet { padding: 20px 16px 8px 14px; border-left-width: 8px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+</style>
+</head>
+<body>
+
+<!-- ============ Signed out ============ -->
+<main id="guest" class="guest" hidden>
+  <section class="cover">
+    <div>
+      <h1 class="wordmark">Ledgerline</h1>
+      <p class="lede">Deposit, withdraw and send money to any Ledgerline account. Every movement is written to your statement.</p>
+    </div>
+    <p class="fine">This is a demo bank. Don’t reuse a password from anywhere else, and don’t enter real money details.</p>
+  </section>
+
+  <section class="entry">
+    <div class="entry-inner">
+      <div class="choice" role="group" aria-label="Account access">
+        <button type="button" id="show-login" aria-pressed="true">Log in</button>
+        <button type="button" id="show-register" aria-pressed="false">Open account</button>
+      </div>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="login-account">Account number</label>
+          <input id="login-account" inputmode="numeric" autocomplete="username">
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" autocomplete="current-password">
+        </div>
+        <p class="error" id="login-error" role="alert"></p>
+        <button class="btn" type="submit">Log in</button>
+      </form>
+
+      <form id="register-form" novalidate hidden>
+        <div class="field">
+          <label for="reg-name">Full name</label>
+          <input id="reg-name" autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="reg-password">Password</label>
+          <input id="reg-password" type="password" autocomplete="new-password">
+          <span class="hint">At least 6 characters.</span>
+        </div>
+        <div class="field">
+          <label for="reg-deposit">Opening deposit</label>
+          <input id="reg-deposit" inputmode="decimal" autocomplete="off" placeholder="0.00">
+          <span class="hint">Optional. Leave blank to start at zero.</span>
+        </div>
+        <p class="error" id="register-error" role="alert"></p>
+        <button class="btn" type="submit">Open account</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<!-- ============ Signed in ============ -->
+<div id="app" hidden>
+  <header class="bar">
+    <h1 class="brand">Ledgerline</h1>
+    <div class="who">
+      <p><span id="who-name"></span>, account <strong id="who-num"></strong></p>
+      <button type="button" class="btn quiet" id="copy">Copy number</button>
+      <button type="button" class="btn quiet" id="logout">Log out</button>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div id="welcome" class="notice" hidden>
+      <p id="welcome-text"></p>
+      <button type="button" class="btn quiet" id="dismiss">Dismiss</button>
+    </div>
+
+    <div class="main">
+      <section aria-labelledby="bal-h">
+        <h2 id="bal-h" class="label">Balance</h2>
+        <p class="balance" id="balance" aria-live="polite">0.00</p>
+
+        <div class="choice" role="group" aria-label="Type of transaction">
+          <button type="button" data-mode="deposit" aria-pressed="true">Deposit</button>
+          <button type="button" data-mode="withdraw" aria-pressed="false">Withdraw</button>
+          <button type="button" data-mode="transfer" aria-pressed="false">Send money</button>
+        </div>
+
+        <form id="action-form" novalidate>
+          <div class="field" id="to-field" hidden>
+            <label for="to">Recipient account number</label>
+            <input id="to" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="amount">Amount</label>
+            <input id="amount" inputmode="decimal" autocomplete="off" placeholder="0.00">
+          </div>
+          <p class="error" id="action-error" role="alert"></p>
+          <button class="btn" id="action-submit" type="submit">Deposit</button>
+        </form>
+      </section>
+
+      <section class="sheet" aria-labelledby="stmt-h">
+        <h2 id="stmt-h">Statement</h2>
+        <p class="sub">Most recent first</p>
+        <p class="empty" id="empty" hidden>No transactions yet. Make a deposit and it will appear here.</p>
+        <table class="ledger" id="ledger" hidden>
+          <thead>
+            <tr><th>Date</th><th>Description</th><th class="num">Amount</th><th class="num">Balance</th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // Change this one line to use a different currency (for example 'EUR', 'GBP' or 'INR').
+  const CURRENCY = 'USD';
+
+  const money = new Intl.NumberFormat(undefined, { style: 'currency', currency: CURRENCY });
+  const fmt = cents => money.format(cents / 100);
+  const $ = sel => document.querySelector(sel);
+
+  let token = null;
+  let account = null;
+  let mode = 'deposit';
+
+  try { token = sessionStorage.getItem('ledgerline-token'); } catch (e) { /* storage unavailable */ }
+
+  function setToken(t) {
+    token = t;
+    try {
+      if (t) sessionStorage.setItem('ledgerline-token', t);
+      else sessionStorage.removeItem('ledgerline-token');
+    } catch (e) { /* storage unavailable */ }
+  }
+
+  async function api(path, opts = {}) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    let res;
+    try {
+      res = await fetch(path, {
+        method: opts.method || 'GET',
+        headers,
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+      });
+    } catch (e) {
+      throw new Error('Can’t reach the bank server. Check that it is running, then try again.');
+    }
+    let data = {};
+    try { data = await res.json(); } catch (e) { /* empty body */ }
+    if (!res.ok) {
+      const err = new Error(data.error || 'Something went wrong. Try again.');
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.dataset.show = 'true';
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => { el.dataset.show = 'false'; }, 4000);
+  }
+
+  /* ---------------- views ---------------- */
+
+  function setGuestMode(which) {
+    const login = which === 'login';
+    $('#login-form').hidden = !login;
+    $('#register-form').hidden = login;
+    $('#show-login').setAttribute('aria-pressed', String(login));
+    $('#show-register').setAttribute('aria-pressed', String(!login));
+  }
+
+  function showGuest(message) {
+    $('#app').hidden = true;
+    $('#guest').hidden = false;
+    setGuestMode('login');
+    $('#login-error').textContent = message || '';
+    $('#register-error').textContent = '';
+    $('#login-password').value = '';
+  }
+
+  function renderAccount() {
+    $('#who-name').textContent = account.name;
+    $('#who-num').textContent = account.id;
+    $('#balance').textContent = fmt(account.balance_cents);
+  }
+
+  function showApp() {
+    $('#guest').hidden = true;
+    $('#app').hidden = false;
+    renderAccount();
+    setMode('deposit');
+    refresh();
+  }
+
+  function setMode(m) {
+    mode = m;
+    document.querySelectorAll('[data-mode]').forEach(b =>
+      b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+    $('#to-field').hidden = m !== 'transfer';
+    $('#action-submit').textContent = m === 'deposit' ? 'Deposit' : m === 'withdraw' ? 'Withdraw' : 'Send money';
+    $('#action-error').textContent = '';
+  }
+
+  function handleAuthError(e) {
+    if (e.status !== 401) return false;
+    setToken(null);
+    account = null;
+    showGuest('Your session ended. Log in again.');
+    return true;
+  }
+
+  /* ---------------- statement ---------------- */
+
+  function describe(t) {
+    switch (t.type) {
+      case 'deposit': return 'Deposit';
+      case 'withdraw': return 'Withdrawal';
+      case 'transfer_out': return 'Sent to account ' + t.other;
+      case 'transfer_in': return 'Received from account ' + t.other;
+      default: return t.type;
+    }
+  }
+
+  function cell(cls, text) {
+    const td = document.createElement('td');
+    if (cls) td.className = cls;
+    td.textContent = text;
+    return td;
+  }
+
+  function renderRows(list) {
+    const body = $('#rows');
+    body.replaceChildren();
+    $('#empty').hidden = list.length > 0;
+    $('#ledger').hidden = list.length === 0;
+    for (const t of list) {
+      const isCredit = t.type === 'deposit' || t.type === 'transfer_in';
+      const when = new Date(t.ts * 1000).toLocaleString(undefined,
+        { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+      const tr = document.createElement('tr');
+      tr.append(
+        cell('date', when),
+        cell('', describe(t)),
+        cell('num ' + (isCredit ? 'credit' : 'debit'), (isCredit ? '+' : '\u2212') + fmt(t.amount_cents)),
+        cell('num bal', fmt(t.balance_cents))
+      );
+      body.append(tr);
+    }
+  }
+
+  async function refresh() {
+    try {
+      const [me, tx] = await Promise.all([api('/api/me'), api('/api/transactions')]);
+      account = me;
+      renderAccount();
+      renderRows(tx.transactions);
+    } catch (e) {
+      if (!handleAuthError(e)) toast(e.message);
+    }
+  }
+
+  /* ---------------- signed-out forms ---------------- */
+
+  $('#show-login').addEventListener('click', () => setGuestMode('login'));
+  $('#show-register').addEventListener('click', () => setGuestMode('register'));
+
+  $('#login-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('#login-error');
+    err.textContent = '';
+    const num = $('#login-account').value.trim();
+    const password = $('#login-password').value;
+    if (!/^\d+$/.test(num)) { err.textContent = 'Enter your account number, digits only.'; return; }
+    if (!password) { err.textContent = 'Enter your password.'; return; }
+    const btn = e.submitter;
+    btn.disabled = true;
+    try {
+      const r = await api('/api/login', { method: 'POST', body: { account: num, password } });
+      setToken(r.token);
+      account = r.account;
+      $('#welcome').hidden = true;
+      showApp();
+    } catch (ex) {
+      err.textContent = ex.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#register-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('#register-error');
+    err.textContent = '';
+    const name = $('#reg-name').value.trim();
+    const password = $('#reg-password').value;
+    const deposit = $('#reg-deposit').value.trim();
+    if (!/^[A-Za-z0-9 ._-]{2,40}$/.test(name)) {
+      err.textContent = 'Use 2 to 40 letters, digits, spaces, dots, dashes or underscores in your name.'; return;
+    }
+    if (password.length < 6 || password.length > 64) {
+      err.textContent = 'Choose a password between 6 and 64 characters.'; return;
+    }
+    if (deposit && !/^\d+(\.\d{1,2})?$/.test(deposit)) {
+      err.textContent = 'Enter the opening deposit like 100 or 100.50, or leave it blank.'; return;
+    }
+    const body = { name, password };
+    if (deposit) body.deposit = deposit;
+    const btn = e.submitter;
+    btn.disabled = true;
+    try {
+      const r = await api('/api/register', { method: 'POST', body });
+      setToken(r.token);
+      account = r.account;
+      $('#reg-password').value = '';
+      showApp();
+      $('#welcome-text').textContent =
+        'Account opened. Your account number is ' + account.id + '. You need it to log in, so write it down.';
+      $('#welcome').hidden = false;
+    } catch (ex) {
+      err.textContent = ex.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  /* ---------------- signed-in actions ---------------- */
+
+  document.querySelectorAll('[data-mode]').forEach(b =>
+    b.addEventListener('click', () => setMode(b.dataset.mode)));
+
+  $('#action-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = $('#action-error');
+    err.textContent = '';
+    const amount = $('#amount').value.trim();
+    if (!/^\d+(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
+      err.textContent = 'Enter an amount like 25 or 25.50.'; return;
+    }
+    const body = { amount };
+    let path = '/api/' + mode;
+    if (mode === 'transfer') {
+      const to = $('#to').value.trim();
+      if (!/^\d+$/.test(to)) { err.textContent = 'Enter the recipient’s account number, digits only.'; return; }
+      body.to = to;
+    }
+    const btn = $('#action-submit');
+    btn.disabled = true;
+    try {
+      const r = await api(path, { method: 'POST', body });
+      account = { id: r.id, name: r.name, balance_cents: r.balance_cents };
+      renderAccount();
+      const shown = fmt(Math.round(Number(amount) * 100));
+      toast(mode === 'deposit' ? 'Deposited ' + shown
+          : mode === 'withdraw' ? 'Withdrew ' + shown
+          : 'Sent ' + shown + ' to ' + r.sent_to);
+      $('#amount').value = '';
+      $('#to').value = '';
+      refresh();
+    } catch (ex) {
+      if (!handleAuthError(ex)) err.textContent = ex.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('#copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(String(account.id));
+      toast('Account number copied');
+    } catch (e) {
+      toast('Couldn’t copy. Your account number is ' + account.id);
+    }
+  });
+
+  $('#dismiss').addEventListener('click', () => { $('#welcome').hidden = true; });
+
+  $('#logout').addEventListener('click', async () => {
+    try { await api('/api/logout', { method: 'POST' }); } catch (e) { /* session may already be gone */ }
+    setToken(null);
+    account = null;
+    showGuest();
+    toast('Logged out');
+  });
+
+  /* ---------------- start ---------------- */
+
+  (async function init() {
+    if (!token) { showGuest(); return; }
+    try {
+      account = await api('/api/me');
+      showApp();
+    } catch (e) {
+      if (e.status === 401) setToken(null);
+      showGuest(e.status === 401 ? '' : e.message);
+    }
+  })();
+})();
+</script>
+</body>
+</html>
