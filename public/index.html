@@ -260,7 +260,7 @@
   'use strict';
 
   // Change this one line to use a different currency (for example 'EUR', 'GBP' or 'INR').
-  const CURRENCY = 'USD';
+  const CURRENCY = 'INR';
 
   const money = new Intl.NumberFormat(undefined, { style: 'currency', currency: CURRENCY });
   const fmt = cents => money.format(cents / 100);
